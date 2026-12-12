@@ -1,11 +1,10 @@
-from langgraph.graph import StateGraph, END
-
-from workflow.state import AgentState
-
-from workflow.planner import planner_node
+from langgraph.graph import END, StateGraph
 from workflow.executor_node import executor_node
+from workflow.planner import planner_node
+from workflow.state import AgentState
 from workflow.synthesis_node import synthesis_node
 from workflow.verification_node import verification_node
+
 
 def build_graph():
 

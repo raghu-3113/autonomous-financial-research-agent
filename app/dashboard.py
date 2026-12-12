@@ -1,132 +1,195 @@
-import streamlit as st
+"""Streamlit front end. Only the compiled, stateless graph is shared."""
 
+import logging
+import os
+from datetime import date
+
+import streamlit as st
+from classifier.intent_classifier import COMPANIES
+from memory.context_manager import remember
+from tools.sec_tool import filing
 from workflow.graph_builder import build_graph
 
-# Page config
 st.set_page_config(
-    page_title="Financial Research Agent",
-    layout="wide"
+    page_title="Financial Research Agent", page_icon=":material/finance:", layout="wide"
 )
+EXAMPLES = {
+    "Apple · Supply chain": "What supply chain risks does Apple face?",
+    "NVIDIA · Export controls": "What export control risks does NVIDIA disclose?",
+    "Tesla · Revenue": "How did Tesla's revenue change in 2024?",
+}
 
-# Title
-st.title(
-    "Autonomous Financial Research Agent"
-)
 
-st.write(
-    "AI-powered autonomous financial analysis system"
-)
+@st.cache_resource
+def graph():
+    return build_graph()
 
-# Sidebar
-st.sidebar.header("Research Settings")
 
-query = st.sidebar.text_area(
-    "Enter Financial Research Query",
-    height=120
-)
+def choose(query):
+    st.session_state.question = query
+    st.session_state.pop("error", None)
 
-# Run button
-run_button = st.sidebar.button(
-    "Run Research"
-)
 
-# Execute workflow
-if run_button and query:
+def show_result(result):
+    ticker = result["ticker"]
+    docs = result["retrieved_docs"]
+    metrics = result["evaluation"]
+    if result.get("use_model") and not result["generated"] and docs:
+        st.warning("Model analysis was unavailable. Showing the original excerpts.")
+    if not docs:
+        st.warning(result["final_response"])
+    else:
+        st.subheader(f"{COMPANIES[ticker]}  ·  {ticker}")
+        if any("item" in d for d in docs):
+            period = date.fromisoformat(filing(ticker)["fiscal_end"])
+            st.caption(f"Form 10-K   /   Fiscal year ended {period:%d %B %Y}")
+        if metrics["verification_status"] in ("Review needed", "Review unavailable"):
+            st.warning(metrics["verification_status"])
+    for obs in result["observations"]:
+        if obs["status"] != "success":
+            st.info(
+                f"{obs['tool'].replace('_', ' ').capitalize()} returned no evidence ({obs['status']})."
+            )
 
-    graph = build_graph()
-
-    initial_state = {
-
-        "query": query,
-
-        "intent": "",
-
-        "plan": "",
-
-        "observations": [],
-
-        "retrieved_docs": [],
-
-        "final_response": "",
-
-        "verification_report": ""
-    }
-
-    with st.spinner(
-        "Running autonomous workflow..."
-    ):
-
-        result = graph.invoke(
-            initial_state
-        )
-
-    # Sidebar outputs
-    st.sidebar.subheader(
-        "Detected Intent"
+    findings, evidence, checks = st.tabs(
+        ["Findings", f"Evidence ({len(docs)})", "Workflow checks"]
     )
-
-    st.sidebar.success(
-        result["intent"]
-    )
-
-    # Main layout
-    tab1, tab2, tab3, tab4 = st.tabs([
-
-        "Research Plan",
-
-        "Tool Observations",
-
-        "Final Analysis",
-
-        "Verification"
-    ])
-
-    # TAB 1
-    with tab1:
-
-        st.subheader(
-            "Research Plan"
-        )
-
+    with findings:
+        if docs:
+            st.caption(
+                "Model synthesis"
+                if result["generated"]
+                else "Selected excerpts in order of relevance"
+            )
+            for i, line in enumerate(result["final_response"].splitlines()):
+                if line.strip():
+                    with st.container(border=True):
+                        if not result["generated"]:
+                            row = docs[i]
+                            st.markdown(
+                                f"**{row['title']}**"
+                                if "item" in row
+                                else f"**{row['title']}** · {row['date']}"
+                            )
+                        st.text(line)
+    with evidence:
+        for i, row in enumerate(docs, 1):
+            with st.container(border=True):
+                st.markdown(f"**[{i}] {row['title']}**")
+                st.text(row["text"])
+                st.link_button(
+                    "Read 10-K on EDGAR" if "item" in row else "Open source",
+                    row["url"],
+                    icon=":material/open_in_new:",
+                )
+    with checks:
         st.write(result["plan"])
-
-    # TAB 2
-    with tab2:
-
-        st.subheader(
-            "Tool Observations"
+        st.text(result["verification_report"])
+        st.dataframe(
+            [
+                {
+                    "Source": o["tool"],
+                    "Status": o["status"],
+                    "Records": len(o["output"]),
+                }
+                for o in result["observations"]
+            ],
+            hide_index=True,
+        )
+        st.caption(
+            f"Tool success {metrics['tool_success_rate']:g}% · Evidence coverage {metrics['observation_coverage']:g}% · {metrics['response_length']} words"
         )
 
-        for obs in result["observations"]:
 
-            with st.expander(
-                f"{obs['tool']} ({obs['status']})"
-            ):
-
-                st.write(obs["output"])
-
-    # TAB 3
-    with tab3:
-
-        st.subheader(
-            "Final Synthesis"
-        )
-
-        st.write(
-            result["final_response"]
-        )
-
-    # TAB 4
-    with tab4:
-
-        st.subheader(
-            "Verification Report"
-        )
-
-        st.write(
-            result["verification_report"]
-        )
-
-    st.success(
-        "Workflow Completed"
+st.session_state.setdefault("history", [])
+st.session_state.setdefault("question", next(iter(EXAMPLES.values())))
+with st.sidebar:
+    st.subheader(":material/account_balance: Research desk")
+    st.caption("FILING LIBRARY   /   FY2024")
+    for label, example in EXAMPLES.items():
+        st.button(label, key=label, on_click=choose, args=(example,), width="stretch")
+    st.divider()
+    st.markdown("**Sources**")
+    st.caption("SEC filings are available offline.")
+    live = st.toggle(
+        "Yahoo Finance",
+        help="Send the ticker to Yahoo for news, prices or company information.",
     )
+    available = bool(os.getenv("OPENROUTER_API_KEY"))
+    model = st.toggle(
+        "OpenRouter analysis",
+        disabled=not available,
+        help="Send the question and retrieved evidence for model synthesis and review. Provider charges may apply.",
+    )
+    if not available:
+        st.caption("Add an OpenRouter key to enable model analysis.")
+    if st.session_state.history:
+        st.divider()
+        st.markdown("**Recent questions**")
+        for i, previous in enumerate(st.session_state.history):
+            if st.button(
+                f"{previous['ticker']} · {previous['intent'].replace('_', ' ')}",
+                key=f"history{i}",
+                help=previous["query"],
+            ):
+                choose(previous["query"])
+                st.session_state.result = previous
+        if st.button("Clear session", icon=":material/delete:"):
+            for key in ("history", "question", "result", "error"):
+                st.session_state.pop(key, None)
+            st.rerun()
+
+st.title("Financial research")
+st.caption(
+    "Explore FY2024 filings for Apple, NVIDIA and Tesla. Ask about one company at a time."
+)
+with st.form("research"):
+    field, run = st.columns([4, 1], vertical_alignment="bottom")
+    question = field.text_input("Research question", key="question", max_chars=500)
+    submitted = run.form_submit_button(
+        "Run research", icon=":material/search:", type="primary", width="stretch"
+    )
+
+if submitted or (
+    "result" not in st.session_state
+    and "error" not in st.session_state
+    and not (live or model)
+    and question == next(iter(EXAMPLES.values()))
+):
+    st.session_state.pop("result", None)
+    st.session_state.pop("error", None)
+    try:
+        with st.spinner("Checking sources…"):
+            result = graph().invoke(
+                {"query": question, "live": live, "use_model": model}
+            )
+        st.session_state.result = result
+        if submitted:
+            st.session_state.history = remember(st.session_state.history, result)
+            st.rerun()
+    except ValueError as error:
+        st.session_state.error = str(error)
+    except Exception as error:  # noqa: BLE001 - isolate provider failures at the boundary
+        logging.getLogger(__name__).error("Research failed (%s)", type(error).__name__)
+        st.session_state.error = "Research could not finish. Retry with local filings."
+if st.session_state.get("error"):
+    st.error(st.session_state.error)
+elif "result" in st.session_state:
+    result = st.session_state.result
+    if question != result["query"]:
+        st.info("Run research to update the report for this question.")
+    else:
+        st.text("Report for “" + result["query"] + "”")
+        with st.sidebar:
+            st.download_button(
+                "Download Markdown",
+                result["report"],
+                file_name=f"{result['ticker']}-research.md",
+                mime="text/markdown",
+                icon=":material/download:",
+                width="stretch",
+            )
+        show_result(result)
+st.caption(
+    "For research only. Filing excerpts reflect the period shown. Market data may be delayed."
+)

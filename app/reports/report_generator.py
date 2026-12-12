@@ -1,154 +1,34 @@
-from datetime import datetime
-
-import os
+from datetime import UTC, datetime
 
 
-def generate_report(
-    state,
-    evaluation
-):
+def generate_report(state, evaluation):
+    """Build the download in memory. Keep user and provider strings in text blocks."""
 
-    timestamp = datetime.now().strftime(
-        "%Y%m%d_%H%M%S"
-    )
+    def block(value):
+        return "\n".join("    " + line for line in str(value).splitlines())
 
-    report = f"""
-# AUTONOMOUS FINANCIAL RESEARCH REPORT
-
-Generated On:
-{datetime.now()}
-
----
-
-# USER QUERY
-
-{state['query']}
-
----
-
-# DETECTED INTENT
-
-{state['intent']}
-
----
-
-# RESEARCH PLAN
-
-{state['plan']}
-
----
-
-# TOOL OBSERVATIONS
-
-"""
-
-    # Add observations
-    for obs in state["observations"]:
-
-        report += f"""
-## Tool Used:
-{obs['tool']}
-
-Status:
-{obs.get('status', 'unknown')}
-
-Output:
-{obs['output']}
-
-"""
-
-    # Final synthesis
-    report += f"""
----
-
-# FINAL SYNTHESIS
-
-{state['final_response']}
-
----
-
-# VERIFICATION REPORT
-
-{state['verification_report']}
-
----
-
-# EVALUATION METRICS
-
-"""
-
-    # Metrics
-    for key, value in evaluation.items():
-
-        report += f"""
-- {key}: {value}
-"""
-
-    report += "\n---\nEND OF REPORT\n"
-
-    # Create folder
-    output_dir = os.path.abspath(
-        os.path.join(
-            os.path.dirname(__file__),
-            "../../outputs/reports"
+    lines = [
+        f"# {state['ticker']} research notes",
+        datetime.now(UTC).isoformat(),
+        "## Question",
+        block(state["query"]),
+        state["intent"],
+        "## Plan",
+        state["plan"],
+        "## Model synthesis" if state["generated"] else "## Source excerpts",
+        block(state["final_response"]),
+        "## Evidence",
+    ]
+    for i, doc in enumerate(state["retrieved_docs"], 1):
+        lines.extend(
+            [
+                f"### [{i}] {doc['title']}",
+                block(doc["date"]),
+                block(doc["url"]),
+                block(doc["text"]),
+            ]
         )
-    )
-
-    os.makedirs(
-        output_dir,
-        exist_ok=True
-    )
-
-    # Safe filename
-    safe_query = (
-
-    state["query"][:30]
-
-    .replace(" ", "_")
-
-    .replace("\n", "_")
-
-    .replace("\r", "_")
-
-    .replace("/", "_")
-
-    .replace("\\", "_")
-
-    .replace(":", "_")
-
-    .replace("*", "_")
-
-    .replace("?", "_")
-
-    .replace('"', "_")
-
-    .replace("<", "_")
-
-    .replace(">", "_")
-
-    .replace("|", "_")
-)
-
-    filename = (
-        f"{safe_query}_{timestamp}.md"
-    )
-
-    filepath = os.path.join(
-        output_dir,
-        filename
-    )
-
-    # Save report
-    with open(
-        filepath,
-        "w",
-        encoding="utf-8"
-    ) as f:
-
-        f.write(report)
-
-    print("\nREPORT SAVED:\n")
-
-    print(filepath)
-
-    return report
+    lines.extend(["## Checks", block(state["verification_report"])])
+    lines.extend(f"- {obs['tool']} ({obs['status']})" for obs in state["observations"])
+    lines.extend(f"- {k.replace('_', ' ')} = {v}" for k, v in evaluation.items())
+    return "\n\n".join(lines) + "\n"

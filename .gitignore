@@ -1,7 +1,12 @@
 venv/
+.venv/
 __pycache__/
+*.py[cod]
 .env
-*.pyc
-outputs/reports/
+.env.*
+!.env.example
+outputs/
+local/
 data/documents/
-.streamlit/
+.streamlit/secrets.toml
+.pytest_cache/

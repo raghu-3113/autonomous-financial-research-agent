@@ -1,341 +1,85 @@
 # Autonomous Financial Research Agent
 
-AI-powered autonomous financial analysis and research system built using multi-step agentic workflows, financial retrieval pipelines, SEC-grounded evidence analysis, verification systems, and evaluation frameworks.
+Search Apple, NVIDIA and Tesla filings by topic, read each passage in context and download a cited research report. The dashboard starts with Apple's FY2024 supply chain disclosures. The filing search runs locally without credentials.
 
----
+![Apple supply chain disclosures](assets/dashboard.png)
 
-# Project Overview
+## Run locally
 
-The Autonomous Financial Research Agent is a modular AI system designed to perform structured financial research tasks using autonomous workflows.
-
-The system can:
-
-- Understand financial research queries
-- Classify user intent
-- Route queries to relevant financial tools
-- Retrieve SEC-based risk disclosures
-- Generate grounded financial analysis
-- Verify evidence consistency
-- Evaluate workflow performance
-- Generate structured research reports
-
-The project demonstrates concepts inspired by modern AI systems engineering, including:
-
-- Agentic orchestration
-- Financial RAG pipelines
-- Intent-aware execution
-- Verification frameworks
-- Evaluation pipelines
-- Autonomous research workflows
-
----
-
-# Features
-
-## Core AI Workflow Features
-
-- Intent Classification
-- Autonomous Research Planning
-- Tool Routing Engine
-- Multi-Tool Financial Analysis
-- SEC Filing Retrieval
-- Risk-Focused Evidence Extraction
-- Financial Synthesis Engine
-- Verification & Hallucination Detection
-- Evaluation Metrics Pipeline
-- Automated Report Generation
-- Validation Benchmark Suite
-- Persistent Memory Support
-
----
-
-# Supported Financial Query Types
-
-The system currently supports:
-
-| Intent Type           | Example Query                         |
-| --------------------- | ------------------------------------- |
-| company_overview      | What is Apple?                        |
-| stock_analysis        | What is Apple's stock price?          |
-| news_research         | Get latest Apple news                 |
-| risk_analysis         | Analyze Apple business risks          |
-| sec_filing_analysis   | Summarize Apple SEC disclosures       |
-| financial_performance | Analyze Apple's financial performance |
-
----
-
-# System Architecture
-
-```text
-User Query
-    ↓
-Intent Classifier
-    ↓
-Planner Node
-    ↓
-Tool Router
-    ↓
-Financial Tools
-    ↓
-SEC Retrieval Pipeline
-    ↓
-Synthesis Node
-    ↓
-Verification Node
-    ↓
-Evaluation Metrics
-    ↓
-Final Research Report
-```
-
-# Architecture Diagram
-
-![Architecture](assets/architecture.png)
-
----
-
-# Dashboard Preview
-
-![Dashboard](assets/dashboard.png)
-
-# Validation Framework
-
-![Validation](assets/validation.png)
-
-# SEC Retrieval Pipeline
-
-![SEC Retrieval](assets/sec_retrieval.png)
-
-# Generated Research Report
-
-![Report](assets/report.png)
-
----
-
-# Project Structure
-
-```text
-financial-research-agent/
-│
-├── app/
-│   ├── classifier/
-│   ├── evaluation/
-│   ├── ingestion/
-│   ├── memory/
-│   ├── reports/
-│   ├── tools/
-│   ├── utils/
-│   ├── validation/
-│   ├── workflow/
-│   ├── dashboard.py
-│   └── main.py
-│
-├── data/
-│   ├── documents/
-│   └── pdfs/
-│
-├── outputs/
-│   └── reports/
-│
-├── requirements.txt
-├── README.md
-└── .env
-```
-
----
-
-# Technologies Used
-
-## AI & Agent Frameworks
-
-- Python
-- LangGraph
-- LangChain
-- OpenRouter API
-
-## Financial & Retrieval Tools
-
-- yFinance
-- SEC Risk Retrieval
-- Custom Financial Tool Routing
-
-## Dashboard & Visualization
-
-- Streamlit
-
-## Data Processing
-
-- pypdf
-- Regex-based Chunking
-- Text Retrieval Pipelines
-
----
-
-# Installation
-
-## 1. Clone Repository
+Use Python 3.12 or 3.14.
 
 ```bash
-git clone https://github.com/raghu-3113/autonomous-financial-research-agent
-cd financial-research-agent
+git clone https://github.com/raghu-3113/autonomous-financial-research-agent.git
+cd autonomous-financial-research-agent
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m streamlit run app/dashboard.py
 ```
 
-## 2. Create Virtual Environment
+On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`. For Streamlit Community Cloud, choose `app/dashboard.py` on `main` and Python 3.12. The root requirements file covers the dashboard and CLI.
+
+## Try a question
+
+Choose a sidebar example or type a question about one issuer. Click **Run research**. The **Evidence** tab shows the full matching paragraphs and links to the source. **Workflow checks** shows missing sources and citation checks. **Download Markdown** saves the question, findings, evidence and checks.
+
+| Question | Source |
+|---|---|
+| What does Apple do? | Item 1, Business |
+| What export control risks does NVIDIA disclose? | Item 1A, Risk factors |
+| How did Tesla's revenue change in 2024? | Item 7, Management's discussion |
+| What is AAPL's stock price? | Yahoo Finance daily close with date |
+| Get the latest Tesla news | Yahoo Finance headlines mentioning Tesla or TSLA |
+
+![NVIDIA filing passages](assets/sec_retrieval.png)
+
+## How a report is built
+
+```mermaid
+flowchart LR
+    Q[Question] --> P[Issuer and intent]
+    P --> T[Tool selection]
+    T --> F[Local 10-K excerpts]
+    T --> Y[Optional Yahoo Finance]
+    F --> S[Extracts or model synthesis]
+    Y --> S
+    S --> V[Citation checks]
+    V --> R[Markdown report]
+```
+
+LangGraph runs four steps. The planner resolves a company name or ticker and maps the question to a source. The executor ranks paragraphs within that issuer's filing section using keyword overlap, phrase matches and revenue-specific rules. The synthesis step selects a sentence from each matching paragraph. The final step checks the citations and records source failures. A missing result produces an explicit evidence gap.
+
+The coverage percentage measures how many selected tools returned usable records. It says nothing about the completeness of a filing search. [Example workflow checks](assets/validation.png)
+
+## Optional connections
+
+- **Yahoo Finance** sends the ticker to Yahoo via yfinance. Enable it for market data, company profiles and news. Prices may be delayed. News results contain headlines only.
+- **OpenRouter** sends the question and selected evidence for synthesis and a second review by the same model. Copy `.env.example` to `.env` locally and set `OPENROUTER_API_KEY`. The model defaults to `openai/gpt-4.1-mini`. Requests may incur charges. A missing citation or inconclusive review triggers a warning. Check the original sources before relying on a claim.
+
+The dashboard holds up to five recent questions in the current session. Use **Clear session** to clear them. Anyone with access to a deployed app can use enabled providers. Keep the OpenRouter key off a public instance unless you have access controls and spending limits.
+
+## Filing sources
+
+The local snapshots contain selected text paragraphs from fiscal 2024. Companies use different fiscal calendars.
+
+| Issuer | Fiscal year end | Form 10-K |
+|---|---|---|
+| Apple | September 28, 2024 | [EDGAR](https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm) |
+| NVIDIA | January 28, 2024 | [EDGAR](https://www.sec.gov/Archives/edgar/data/1045810/000104581024000029/nvda-20240128.htm) |
+| Tesla | December 31, 2024 | [EDGAR](https://www.sec.gov/Archives/edgar/data/1318605/000162828025003063/tsla-20241231.htm) |
+
+To reproduce the snapshots, save the original HTML files as `AAPL.html`, `NVDA.html` and `TSLA.html` under `local/`. Run `python app/ingestion/filings.py local`. The importer checks the original SHA-256 digests before extracting text. Tables, fragments and some long paragraphs are omitted. Search may miss synonyms or rank a segment above the company total. Use the linked filing for full context.
+
+The PDFs in `data/correspondence/` are SEC review letters. The archived NVIDIA annual report includes proxy material. The app uses the EDGAR text snapshots for all three companies.
+
+## CLI and tests
 
 ```bash
-python -m venv venv
+python app/main.py "What supply chain risks does Apple face?" --output outputs/apple.md
+python app/main.py "TSLA stock price" --live
+python -m unittest discover -s tests -v
 ```
 
-## 3. Activate Virtual Environment
+Use a new output filename for each saved report. Add `--model` to request OpenRouter analysis. To check the eight original routing examples, run `python -m validation.run_validation` from `app/`.
 
-### Windows
-
-```bash
-venv\Scripts\activate
-```
-
-### Linux / Mac
-
-```bash
-source venv/bin/activate
-```
-
-## 4. Install Dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-## 5. Configure Environment Variables
-
-Create `.env`
-
-```env
-OPENROUTER_API_KEY=your_api_key
-```
-
----
-
-# Running the Project
-
-## Launch Dashboard
-
-```bash
-streamlit run app/dashboard.py
-```
-
----
-
-# Validation Suite
-
-The project includes a structured validation framework containing multiple benchmark challenges.
-
-## Run Validation Suite
-
-```bash
-cd app
-python -m validation.run_validation
-```
-
-## Validation Scenarios
-
-- Company Overview
-- Stock Analysis
-- News Research
-- Business Risk Analysis
-- SEC Filing Analysis
-- Financial Performance Analysis
-- Supply Chain Risk Analysis
-- Business Model Analysis
-
----
-
-# Example Queries
-
-```text
-What is Apple?
-
-What is Apple's stock price?
-
-Analyze Apple business risks
-
-What supply chain risks does Apple face?
-
-Summarize Apple's SEC disclosures
-```
-
----
-
-# Evaluation Metrics
-
-The system automatically evaluates:
-
-- Tool Count
-- Tool Success Rate
-- Observation Coverage
-- Response Length
-- Verification Status
-
----
-
-# SEC Retrieval Pipeline
-
-The system includes a simplified financial RAG pipeline:
-
-```text
-SEC Document
-    ↓
-Text Extraction
-    ↓
-Chunk Processing
-    ↓
-Risk Keyword Retrieval
-    ↓
-Evidence Selection
-    ↓
-Grounded Financial Analysis
-```
-
----
-
-# Current Capabilities
-
-- Autonomous workflow orchestration
-- Intent-aware tool execution
-- Financial evidence retrieval
-- SEC-grounded risk analysis
-- Verification-based synthesis
-- Automated evaluation pipeline
-- Interactive dashboard workflows
-
----
-
-# Future Improvements
-
-Potential future enhancements:
-
-- Vector database integration
-- Embedding-based retrieval
-- Real-time market APIs
-- Multi-company comparison workflows
-- Advanced memory systems
-- Agent collaboration frameworks
-- Financial chart generation
-- Better SEC parsing pipelines
-
----
-
-# Disclaimer
-
-This project is intended for educational and research purposes only.
-It does not provide financial advice.
-
----
-
-# Author
-
-Raghu Babu
-
-B.Tech AI & Data Science
-
-Autonomous Financial AI Research Project
+Built by [Raghu Babu](https://github.com/raghu-3113) for financial research and education. Verify findings against the original filings before making investment decisions.
