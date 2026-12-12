@@ -1,6 +1,6 @@
 # Autonomous Financial Research Agent
 
-Search Apple, NVIDIA and Tesla filings by topic, read each passage in context and download a cited research report. The dashboard starts with Apple's FY2024 supply chain disclosures. The filing search runs locally without credentials.
+Search Apple, NVIDIA and Tesla filings by topic, read each passage in context and download a cited research report. The dashboard starts with Apple's latest available supply chain disclosures. The filing search runs locally without credentials.
 
 ![Apple supply chain disclosures](assets/dashboard.png)
 
@@ -60,15 +60,20 @@ The dashboard holds up to five recent questions in the current session. Use **Cl
 
 ## Filing sources
 
-The local snapshots contain selected text paragraphs from fiscal 2024. Companies use different fiscal calendars.
+The eight local snapshots cover fiscal 2024–2026 for Apple and NVIDIA and 2024–2025 for Tesla. Questions use each company’s latest available 10-K by default. Include a fiscal year to search a specific filing. The collection was checked against EDGAR on December 12, 2026 and requires manual updates. Companies use different fiscal calendars.
 
 | Issuer | Fiscal year end | Form 10-K |
 |---|---|---|
+| Apple | September 26, 2026 | [EDGAR](https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm) |
+| Apple | September 27, 2025 | [EDGAR](https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm) |
 | Apple | September 28, 2024 | [EDGAR](https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm) |
+| NVIDIA | January 25, 2026 | [EDGAR](https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm) |
+| NVIDIA | January 26, 2025 | [EDGAR](https://www.sec.gov/Archives/edgar/data/1045810/000104581025000023/nvda-20250126.htm) |
 | NVIDIA | January 28, 2024 | [EDGAR](https://www.sec.gov/Archives/edgar/data/1045810/000104581024000029/nvda-20240128.htm) |
+| Tesla | December 31, 2025 | [EDGAR](https://www.sec.gov/Archives/edgar/data/1318605/000162828026003952/tsla-20251231.htm) |
 | Tesla | December 31, 2024 | [EDGAR](https://www.sec.gov/Archives/edgar/data/1318605/000162828025003063/tsla-20241231.htm) |
 
-To reproduce the snapshots, save the original HTML files as `AAPL.html`, `NVDA.html` and `TSLA.html` under `local/`. Run `python app/ingestion/filings.py local`. The importer checks the original SHA-256 digests before extracting text. Tables, fragments and some long paragraphs are omitted. Search may miss synonyms or rank a segment above the company total. Use the linked filing for full context.
+To reproduce the snapshots, save the original HTML files using the matching JSON filename with an HTML extension, such as `AAPL-2026.html`, under `local/`. Run `python app/ingestion/filings.py local`. The importer checks the original SHA-256 digests before extracting text. Tables, fragments and some long paragraphs are omitted. Search may miss synonyms or rank a segment above the company total. Use the linked filing for full context.
 
 The PDFs in `data/correspondence/` are SEC review letters. The archived NVIDIA annual report includes proxy material. The app uses the EDGAR text snapshots for all three companies.
 

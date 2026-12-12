@@ -1,4 +1,4 @@
-"""Rank FY2024 EDGAR passages within a single issuer and section."""
+"""Rank EDGAR passages within a single issuer and section."""
 
 import json
 import re
@@ -73,11 +73,30 @@ IGNORE.update(
 IGNORE.update(s.lower() for s in (*COMPANIES, *COMPANIES.values()))
 
 
-@lru_cache(maxsize=3)
-def filing(ticker: str) -> dict:
-    if ticker not in COMPANIES:
+IGNORE.update(
+    {"latest", "current", "today", "year", "most", "recent", "available", "earnings"}
+)
+YEARS = {
+    ticker: sorted(path.stem[-4:] for path in DATA.glob(f"{ticker}-20??.json"))
+    for ticker in COMPANIES
+}
+
+
+def fiscal_year(ticker: str, query: str) -> str:
+    years = YEARS[ticker]
+    requested = set(re.findall(r"\b(?:fy\s*)?(20[0-9]{2})\b", query, re.IGNORECASE))
+    if len(requested) > 1 or not requested.issubset(years):
+        raise ValueError(
+            f"Choose one fiscal year for {ticker}. Available years are {', '.join(years)}."
+        )
+    return next(iter(requested), years[-1])
+
+
+@lru_cache(maxsize=12)
+def filing(ticker: str, year: str) -> dict:
+    if ticker not in COMPANIES or year not in YEARS[ticker]:
         raise ValueError("Unknown issuer")
-    return json.loads((DATA / f"{ticker}.json").read_text(encoding="utf-8"))
+    return json.loads((DATA / f"{ticker}-{year}.json").read_text(encoding="utf-8"))
 
 
 def terms(text: str) -> list[str]:
@@ -90,7 +109,8 @@ def terms(text: str) -> list[str]:
 
 def get_sec_filings(ticker: str, query: str, intent: str) -> list[dict]:
     item = {"company_overview": "1", "financial_performance": "7"}.get(intent, "1A")
-    doc = filing(ticker)
+    year = fiscal_year(ticker, query)
+    doc = filing(ticker, year)
     words = terms(query)
     if not words:
         words = {
@@ -121,7 +141,7 @@ def get_sec_filings(ticker: str, query: str, intent: str) -> list[dict]:
     passages = sorted(dict.fromkeys(doc[item]), key=score, reverse=True)
     return [
         {
-            "title": f"{ticker} · Item {item} · {ITEMS[item]}",
+            "title": f"{ticker} · FY{year} · Item {item} · {ITEMS[item]}",
             "url": doc["url"],
             "text": text,
             "date": doc["fiscal_end"],

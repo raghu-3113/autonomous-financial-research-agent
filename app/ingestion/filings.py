@@ -1,4 +1,4 @@
-"""Rebuild the three FY2024 snapshots from the exact EDGAR HTML files."""
+"""Rebuild the filing snapshots from the exact EDGAR HTML files."""
 
 import argparse
 import json
@@ -56,11 +56,13 @@ def extract(html: bytes) -> dict:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "directory", type=Path, help="Folder with AAPL.html, NVDA.html, TSLA.html"
+        "directory",
+        type=Path,
+        help="Folder with issuer-year HTML files, e.g. NVDA-2025.html",
     )
     args = parser.parse_args()
-    for ticker in ("AAPL", "NVDA", "TSLA"):
-        path = DATA / f"{ticker}.json"
+    for path in sorted(DATA.glob("*-20??.json")):
+        ticker = path.stem
         record = json.loads(path.read_text(encoding="utf-8"))
         raw = (args.directory / f"{ticker}.html").read_bytes()
         if sha256(raw).hexdigest() != record["sha256"]:
