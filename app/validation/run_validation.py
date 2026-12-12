@@ -1,43 +1,18 @@
-from workflow.graph_builder import build_graph
+from classifier.intent_classifier import classify_query
+from tools.tool_router import select_tools
 
 from validation.challenge_suite import CHALLENGES
 
 
-graph = build_graph()
+def main():
+    failures = 0
+    for case in CHALLENGES:
+        intent = classify_query(case["query"])
+        passed = intent == case["type"] and bool(select_tools(intent, live=True))
+        print(case["id"], intent, "OK" if passed else "FAIL")
+        failures += int(not passed)
+    raise SystemExit(bool(failures))
 
-print("\nRUNNING VALIDATION SUITE\n")
 
-
-for challenge in CHALLENGES:
-
-    print("\n====================")
-
-    print(f"Challenge {challenge['id']}")
-
-    print("====================\n")
-
-    print(f"Query: {challenge['query']}")
-
-    initial_state = {
-
-        "query":
-        challenge["query"],
-
-        "intent": "",
-
-        "plan": "",
-
-        "observations": [],
-
-        "retrieved_docs": [],
-
-        "final_response": "",
-
-        "verification_report": ""
-    }
-
-    result = graph.invoke(
-        initial_state
-    )
-
-    print("\nCOMPLETED\n")
+if __name__ == "__main__":
+    main()

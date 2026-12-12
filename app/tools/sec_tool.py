@@ -1,137 +1,132 @@
-import os
+"""Rank FY2024 EDGAR passages within a single issuer and section."""
+
+import json
 import re
+from functools import lru_cache
+from pathlib import Path
 
+from classifier.intent_classifier import COMPANIES
 
-DOCUMENTS_PATH = os.path.abspath(
-    os.path.join(
-        os.path.dirname(__file__),
-        "../../data/documents"
-    )
-)
-
-TICKER_MAP = {
-    "AAPL": "apple",
-    "NVDA": "nvidia",
-    "TSLA": "tesla"
-}
-
-RISK_KEYWORDS = [
-
+DATA = Path(__file__).resolve().parents[2] / "data"
+ITEMS = {"1": "Business", "1A": "Risk factors", "7": "Financial discussion"}
+IGNORE = {
+    "what",
+    "who",
+    "how",
+    "when",
+    "does",
+    "did",
+    "can",
+    "which",
+    "could",
+    "are",
+    "the",
+    "and",
+    "for",
+    "from",
+    "that",
+    "with",
+    "its",
+    "about",
+    "face",
+    "faces",
+    "company",
+    "inc",
+    "financial",
+    "performance",
+    "analyze",
+    "describe",
+    "summarize",
+    "main",
+    "key",
+    "top",
+    "major",
+    "business",
+    "model",
+    "risks",
     "risk",
-
-    "supply chain",
-
-    "supplier",
-
-    "manufacturing",
-
-    "competition",
-
-    "cybersecurity",
-
-    "privacy",
-
-    "regulation",
-
-    "economic",
-
-    "china",
-
-    "tariff",
-
-    "geopolitical",
-
-    "disruption",
-
-    "inflation",
-
-    "market risk",
-
-    "global operations",
-
-    "foreign exchange"
-]
+    "factors",
+    "overview",
+    "report",
+    "annual",
+    "filing",
+    "filings",
+    "sec",
+    "disclosures",
+    "disclosure",
+    "explain",
+}
+IGNORE.update(
+    {
+        "change",
+        "changed",
+        "changes",
+        "disclose",
+        "discuss",
+        "identify",
+        "please",
+        "face",
+        "year",
+        "fiscal",
+    }
+)
+IGNORE.update(s.lower() for s in (*COMPANIES, *COMPANIES.values()))
 
 
-def clean_text(text):
+@lru_cache(maxsize=3)
+def filing(ticker: str) -> dict:
+    if ticker not in COMPANIES:
+        raise ValueError("Unknown issuer")
+    return json.loads((DATA / f"{ticker}.json").read_text(encoding="utf-8"))
 
-    text = re.sub(r"\s+", " ", text)
 
-    return text.strip()
+def terms(text: str) -> list[str]:
+    return [
+        word.removesuffix("s")
+        for word in re.findall(r"[a-z]{3,}", text.lower())
+        if word not in IGNORE
+    ]
 
 
-def get_sec_filings(ticker):
+def get_sec_filings(ticker: str, query: str, intent: str) -> list[dict]:
+    item = {"company_overview": "1", "financial_performance": "7"}.get(intent, "1A")
+    doc = filing(ticker)
+    words = terms(query)
+    if not words:
+        words = {
+            "1": [],
+            "7": ["revenue", "sale", "increased"],
+            "1A": ["competition", "supplier", "demand"],
+        }[item]
+    phrase = " ".join(words)
+    revenue = "revenue" in words
 
-    company_name = TICKER_MAP.get(
-        ticker.upper(),
-        ticker.lower()
-    )
-
-    retrieved_chunks = []
-
-    if not os.path.exists(DOCUMENTS_PATH):
-
-        return []
-
-    for file in os.listdir(DOCUMENTS_PATH):
-
-        if not file.endswith(".txt"):
-
-            continue
-
-        if company_name not in file.lower():
-
-            continue
-
-        file_path = os.path.join(
-            DOCUMENTS_PATH,
-            file
+    def score(passage):
+        tokens = terms(passage)
+        if revenue and "sale" in tokens:
+            tokens.append("revenue")
+        hits = len(set(words).intersection(tokens))
+        # Favor company-wide revenue over a cost or segment line.
+        total = revenue and bool(
+            re.search(r"total (?:net sales|revenues?)\b", passage, re.IGNORECASE)
+        )
+        return (
+            hits,
+            total,
+            revenue and "$" in passage and not passage.startswith("Cost of"),
+            bool(phrase and phrase in " ".join(tokens)),
+            -len(tokens) if hits else 0,
         )
 
-        try:
-
-            with open(
-                file_path,
-                "r",
-                encoding="utf-8"
-            ) as f:
-
-                text = f.read()
-
-            text = clean_text(text)
-
-            # Better chunking
-            chunks = re.split(
-                r'(?<=[.!?]) +',
-                text
-            )
-
-            for chunk in chunks:
-
-                chunk_lower = chunk.lower()
-
-                # Risk-focused retrieval
-                if any(
-
-                    keyword in chunk_lower
-
-                    for keyword in RISK_KEYWORDS
-                ):
-
-                    # Ignore tiny chunks
-                    if len(chunk.strip()) > 120:
-
-                        retrieved_chunks.append(
-                            chunk.strip()
-                        )
-
-        except Exception as e:
-
-            print(f"SEC TOOL ERROR: {e}")
-
-    # Remove duplicates
-    unique_chunks = list(
-        dict.fromkeys(retrieved_chunks)
-    )
-
-    return unique_chunks[:10]
+    passages = sorted(dict.fromkeys(doc[item]), key=score, reverse=True)
+    return [
+        {
+            "title": f"{ticker} · Item {item} · {ITEMS[item]}",
+            "url": doc["url"],
+            "text": text,
+            "date": doc["fiscal_end"],
+            "item": item,
+        }
+        for text in passages
+        if not words or score(text)[0]
+    ][:4]
