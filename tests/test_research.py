@@ -1,8 +1,11 @@
+import json
+import os
 import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import httpx
 from streamlit.testing.v1 import AppTest
 
 APP = Path(__file__).resolve().parents[1] / "app"
@@ -138,7 +141,63 @@ class ResearchTests(unittest.TestCase):
         with patch("workflow.synthesis_node.ask_llm", side_effect=TimeoutError):
             result = self.graph.invoke({"query": "NVIDIA risks", "use_model": True})
             self.assertFalse(result["generated"])
+            self.assertIn("timed out", result["model_warning"])
             self.assertIn("Source excerpts", result["report"])
+
+    @patch.dict(os.environ, OPENROUTER_API_KEY="other-provider")
+    def test_wrong_provider_key_stays_local(self):
+        with patch.object(httpx.Client, "send") as send:
+            result = self.graph.invoke({"query": "Apple risks", "use_model": True})
+            send.assert_not_called()
+            self.assertIn("openrouter.ai/settings/keys", result["model_warning"])
+            self.assertNotIn("other-provider", str(result))
+
+    @patch.dict(os.environ, OPENROUTER_API_KEY="sk-or-test-only", OPENROUTER_MODEL="")
+    def test_free_router(self):
+        def reply(request):
+            self.assertEqual(json.loads(request.content)["model"], "openrouter/free")
+            text = next(answers)
+            return httpx.Response(
+                200, json={"choices": [{"message": {"content": text}}]}
+            )
+
+        answers = iter(["A finding [1]", "SUPPORTED", ""])
+        with patch.object(httpx.HTTPTransport, "handle_request", side_effect=reply):
+            question = {"query": "Apple risks", "use_model": True}
+            result = self.graph.invoke(question)
+            self.assertTrue(result["generated"])
+            self.assertEqual(
+                result["evaluation"]["verification_status"], "Model reviewed"
+            )
+            empty = self.graph.invoke(question)
+            self.assertIn("no answer", empty["model_warning"])
+            self.assertIn("Source excerpts", empty["report"])
+
+    @patch.dict(
+        os.environ,
+        OPENROUTER_API_KEY="sk-or-test-only",
+        OPENROUTER_MODEL="openrouter/free",
+    )
+    def test_dashboard_provider_errors(self):
+        app = AppTest.from_file(str(APP / "dashboard.py"), default_timeout=20).run()
+        app.toggle[1].set_value(True)
+        for code in (400, 401, 402, 403, 404, 429, 502, 503):
+            with (
+                self.subTest(code=code),
+                patch.object(
+                    httpx.HTTPTransport,
+                    "handle_request",
+                    return_value=httpx.Response(
+                        code, json={"error": {"message": "private"}}
+                    ),
+                ),
+            ):
+                next(b for b in app.button if b.label == "Run research").click().run()
+                self.assertFalse(app.exception)
+                self.assertIn(str(code), app.warning[0].value)
+                self.assertNotIn("private", str(app.session_state["result"]))
+                self.assertIn("Source excerpts", app.session_state["result"]["report"])
+                self.assertTrue(any("Free router" in c.value for c in app.caption))
 
     def test_dashboard_sessions(self):
         def open_app():

@@ -13,6 +13,7 @@ class AgentState(TypedDict, total=False):
     retrieved_docs: list[dict]
     final_response: str
     generated: bool
+    model_warning: str
     verification_report: str
     evaluation: dict
     report: str

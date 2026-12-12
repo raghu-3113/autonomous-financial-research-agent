@@ -54,7 +54,9 @@ The coverage percentage measures how many selected tools returned usable records
 ## Optional connections
 
 - **Yahoo Finance** sends the ticker to Yahoo via yfinance. Enable it for market data, company profiles and news. Prices may be delayed. News results contain headlines only.
-- **OpenRouter** sends the question and selected evidence for synthesis and a second review by the same model. Copy `.env.example` to `.env` locally and set `OPENROUTER_API_KEY`. The model defaults to `openai/gpt-4.1-mini`. Requests may incur charges. A missing citation or inconclusive review triggers a warning. Check the original sources before relying on a claim.
+- **OpenRouter** sends the question and selected evidence for synthesis and a second request for citation review. The [free router](https://openrouter.ai/openrouter/free) can select a different model for each request. Availability and rate limits vary. Check the original sources before relying on a claim.
+
+To enable analysis, copy `.env.example` to `.env` beside `requirements.txt`. Set `OPENROUTER_API_KEY` to a [key from OpenRouter](https://openrouter.ai/settings/keys). Keep `OPENROUTER_MODEL=openrouter/free` for free routing. Existing settings take precedence and other models may incur charges. Restart Streamlit, enable **OpenRouter analysis** and check for **Free router** before running a question. If synthesis fails, the dashboard shows a warning and the original excerpts.
 
 The dashboard holds up to five recent questions in the current session. Use **Clear session** to clear them. Anyone with access to a deployed app can use enabled providers. Keep the OpenRouter key off a public instance unless you have access controls and spending limits.
 

@@ -4,7 +4,7 @@ import logging
 from evaluation.evaluator import evaluate_workflow
 from evaluation.metrics import citations_valid
 from reports.report_generator import generate_report
-from utils.llm import ask_llm
+from utils.llm import ask_llm, model_error
 
 
 def check(state):
@@ -35,11 +35,11 @@ def check(state):
         logging.getLogger(__name__).warning(
             "Model review unavailable (%s)", type(error).__name__
         )
-        return "Review unavailable", "The model review could not run."
+        return "Review unavailable", model_error(error)
     if review == "SUPPORTED":
         return (
             "Model reviewed",
-            "The same model judged the citations supportive. Independent review is still needed.",
+            "The model review found support for the claims. Independent review is still needed.",
         )
     return "Review needed", review or "Empty model review."
 
