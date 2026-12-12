@@ -67,6 +67,7 @@ class ResearchTests(unittest.TestCase):
                 "export control",
             ),
             ("How did Tesla's revenue change in 2024?", "TSLA", "$97.69 billion"),
+            ("How did Tesla's revenue change in 2025?", "TSLA", "$94.83 billion"),
         ]:
             with self.subTest(ticker=ticker):
                 result = self.graph.invoke({"query": question})

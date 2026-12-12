@@ -132,6 +132,14 @@ def get_sec_filings(ticker: str, query: str, intent: str) -> list[dict]:
         )
         return (
             hits,
+            total
+            and bool(
+                re.search(
+                    r"total (?:net sales|revenues?) (?:of|was|were) \$",
+                    passage,
+                    re.IGNORECASE,
+                )
+            ),
             total,
             revenue and "$" in passage and not passage.startswith("Cost of"),
             bool(phrase and phrase in " ".join(tokens)),
