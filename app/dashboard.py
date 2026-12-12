@@ -8,6 +8,7 @@ import streamlit as st
 from classifier.intent_classifier import COMPANIES
 from memory.context_manager import remember
 from tools.sec_tool import YEARS
+from utils.llm import model_name
 from workflow.graph_builder import build_graph
 
 st.set_page_config(
@@ -34,8 +35,8 @@ def show_result(result):
     ticker = result["ticker"]
     docs = result["retrieved_docs"]
     metrics = result["evaluation"]
-    if result.get("use_model") and not result["generated"] and docs:
-        st.warning("Model analysis was unavailable. Showing the original excerpts.")
+    if result.get("model_warning"):
+        st.warning(f"{result['model_warning']} Showing the original excerpts.")
     if not docs:
         st.warning(result["final_response"])
     else:
@@ -43,8 +44,10 @@ def show_result(result):
         if any("item" in d for d in docs):
             period = date.fromisoformat(next(d["date"] for d in docs if "item" in d))
             st.caption(f"Form 10-K   /   Fiscal year ended {period:%d %B %Y}")
-        if metrics["verification_status"] in ("Review needed", "Review unavailable"):
-            st.warning(metrics["verification_status"])
+        if metrics["verification_status"] == "Review unavailable":
+            st.warning(f"Review unavailable. {result['verification_report']}")
+        elif metrics["verification_status"] == "Review needed":
+            st.warning("Review needed")
     for obs in result["observations"]:
         if obs["status"] != "success":
             st.info(
@@ -116,7 +119,7 @@ with st.sidebar:
         "Yahoo Finance",
         help="Send the ticker to Yahoo for news, prices or company information.",
     )
-    available = bool(os.getenv("OPENROUTER_API_KEY"))
+    available = bool(os.getenv("OPENROUTER_API_KEY", "").strip())
     model = st.toggle(
         "OpenRouter analysis",
         disabled=not available,
@@ -124,6 +127,11 @@ with st.sidebar:
     )
     if not available:
         st.caption("Add an OpenRouter key to enable model analysis.")
+    elif model:
+        if model_name() == "openrouter/free":
+            st.caption("Free router · Rate limits apply")
+        else:
+            st.caption("Custom model · Charges may apply")
     if st.session_state.history:
         st.divider()
         st.markdown("**Recent questions**")
