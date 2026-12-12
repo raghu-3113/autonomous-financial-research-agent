@@ -7,7 +7,7 @@ from datetime import date
 import streamlit as st
 from classifier.intent_classifier import COMPANIES
 from memory.context_manager import remember
-from tools.sec_tool import filing
+from tools.sec_tool import YEARS
 from workflow.graph_builder import build_graph
 
 st.set_page_config(
@@ -16,7 +16,7 @@ st.set_page_config(
 EXAMPLES = {
     "Apple · Supply chain": "What supply chain risks does Apple face?",
     "NVIDIA · Export controls": "What export control risks does NVIDIA disclose?",
-    "Tesla · Revenue": "How did Tesla's revenue change in 2024?",
+    "Tesla · Revenue": "How did Tesla's revenue change in 2025?",
 }
 
 
@@ -41,7 +41,7 @@ def show_result(result):
     else:
         st.subheader(f"{COMPANIES[ticker]}  ·  {ticker}")
         if any("item" in d for d in docs):
-            period = date.fromisoformat(filing(ticker)["fiscal_end"])
+            period = date.fromisoformat(next(d["date"] for d in docs if "item" in d))
             st.caption(f"Form 10-K   /   Fiscal year ended {period:%d %B %Y}")
         if metrics["verification_status"] in ("Review needed", "Review unavailable"):
             st.warning(metrics["verification_status"])
@@ -105,12 +105,13 @@ st.session_state.setdefault("history", [])
 st.session_state.setdefault("question", next(iter(EXAMPLES.values())))
 with st.sidebar:
     st.subheader(":material/account_balance: Research desk")
-    st.caption("FILING LIBRARY   /   FY2024")
+    st.caption("FILING LIBRARY")
     for label, example in EXAMPLES.items():
         st.button(label, key=label, on_click=choose, args=(example,), width="stretch")
     st.divider()
     st.markdown("**Sources**")
-    st.caption("SEC filings are available offline.")
+    for symbol, years in YEARS.items():
+        st.caption(f"{symbol} · FY{years[0]}–{years[-1]}")
     live = st.toggle(
         "Yahoo Finance",
         help="Send the ticker to Yahoo for news, prices or company information.",
@@ -141,7 +142,7 @@ with st.sidebar:
 
 st.title("Financial research")
 st.caption(
-    "Explore FY2024 filings for Apple, NVIDIA and Tesla. Ask about one company at a time."
+    "Ask about one company. Include a year such as FY2024 or use the latest available 10-K."
 )
 with st.form("research"):
     field, run = st.columns([4, 1], vertical_alignment="bottom")

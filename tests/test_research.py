@@ -37,9 +37,26 @@ class ResearchTests(unittest.TestCase):
                 resolve_ticker(question)
 
     def test_filing_year(self):
-        for query in ["TSLA FY2025 earnings", "latest Apple SEC filing"]:
+        for query in ["TSLA FY2026 earnings", "Apple 2023 risks", "NVDA 2024 vs 2025"]:
             with self.assertRaises(ValueError):
                 self.graph.invoke({"query": query})
+
+    def test_annual_filings(self):
+        for ticker, last in [("AAPL", 2026), ("NVDA", 2026), ("TSLA", 2025)]:
+            for year in range(2024, last + 1):
+                for query in [
+                    f"{ticker} FY{year} risks",
+                    f"{ticker} {year} revenue",
+                    f"{ticker} business model {year}",
+                ]:
+                    docs = self.graph.invoke({"query": query})["retrieved_docs"]
+                    self.assertTrue(docs, query)
+                    for doc in docs:
+                        self.assertTrue(doc["date"].startswith(str(year)))
+                        self.assertIn(doc["date"], doc["url"])
+            result = self.graph.invoke({"query": f"latest {ticker} SEC filing"})
+            self.assertIn(f"FY{last}", result["report"])
+            self.assertTrue(result["retrieved_docs"][0]["date"].startswith(str(last)))
 
     def test_reports_match_issuers(self):
         for question, ticker, expected in [
@@ -50,6 +67,7 @@ class ResearchTests(unittest.TestCase):
                 "export control",
             ),
             ("How did Tesla's revenue change in 2024?", "TSLA", "$97.69 billion"),
+            ("How did Tesla's revenue change in 2025?", "TSLA", "$94.83 billion"),
         ]:
             with self.subTest(ticker=ticker):
                 result = self.graph.invoke({"query": question})
