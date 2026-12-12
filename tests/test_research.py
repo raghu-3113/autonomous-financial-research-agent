@@ -8,9 +8,9 @@ from streamlit.testing.v1 import AppTest
 APP = Path(__file__).resolve().parents[1] / "app"
 sys.path.insert(0, str(APP))
 
-from classifier.intent_classifier import resolve_ticker, classify_query
-from tools.tool_registry import TOOLS
+from classifier.intent_classifier import classify_query, resolve_ticker
 from tools.financial_api import get_company_news
+from tools.tool_registry import TOOLS
 from validation.challenge_suite import CHALLENGES
 from workflow.graph_builder import build_graph
 
@@ -88,18 +88,21 @@ class ResearchTests(unittest.TestCase):
 
     def test_news_formats(self):
         with patch("tools.financial_api._stock") as stock:
-            stock.return_value.news = [
-                {"title": "Old format"},
+            stock.return_value.get_news.return_value = [
+                {"title": "Unrelated sector news"},
+                {"title": "Apple launches"},
                 {
                     "content": {
-                        "title": "New format",
+                        "title": "AAPL update",
                         "canonicalUrl": {"url": "javascript:bad"},
                     }
                 },
                 {},
             ]
             rows = get_company_news("AAPL")
-            self.assertEqual([r["text"] for r in rows], ["Old format", "New format"])
+            self.assertEqual(
+                [r["text"] for r in rows], ["Apple launches", "AAPL update"]
+            )
             self.assertTrue(rows[1]["url"].startswith("https://"))
 
     def test_unknown_review_fails_closed(self):

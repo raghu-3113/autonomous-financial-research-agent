@@ -40,7 +40,8 @@ def synthesis_node(state):
                 "Synthesis unavailable (%s)", type(error).__name__
             )
 
-    lines = [
-        f"{excerpt(doc['text'], state['query'])} [{i}]" for i, doc in enumerate(docs, 1)
-    ]
+    lines = []
+    for i, doc in enumerate(docs, 1):
+        text = excerpt(doc["text"], state["query"]) if "item" in doc else doc["text"]
+        lines.append(f"{text} [{i}]")
     return {"final_response": "\n".join(lines), "generated": False}

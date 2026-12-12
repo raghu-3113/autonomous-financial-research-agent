@@ -1,8 +1,11 @@
 """Optional Yahoo Finance data. Return a common evidence format."""
 
+import re
 from datetime import UTC, datetime
 from math import isfinite
 from urllib.parse import urlsplit
+
+from classifier.intent_classifier import COMPANIES
 
 
 def _stock(ticker):
@@ -12,6 +15,7 @@ def _stock(ticker):
 
 
 def _record(ticker, title, text, date=None):
+    text = " ".join(text.split())
     return {
         "title": title,
         "text": text,
@@ -59,10 +63,11 @@ def get_company_info(ticker):
 
 def get_company_news(ticker, intent="news_research"):
     results = []
-    for article in (_stock(ticker).news or [])[:15]:
+    issuer = re.compile(rf"\b(?:{ticker}|{COMPANIES[ticker]})\b", re.IGNORECASE)
+    for article in _stock(ticker).get_news(count=30) or []:
         content = article.get("content") or article
         title = " ".join((content.get("title") or "").split())
-        if not title or any(r["text"] == title for r in results):
+        if not issuer.search(title) or any(r["text"] == title for r in results):
             continue
         if intent == "risk_analysis" and not any(
             word in title.lower()
