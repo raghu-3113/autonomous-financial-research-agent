@@ -12,6 +12,8 @@ The app opens with Apple's supply chain disclosures. Choose **NVIDIA · Export c
 
 The public demo uses the included filing snapshots. It does not have an OpenRouter key. Yahoo Finance is optional and starts off. Avoid entering private information.
 
+To test the deployed app, open **Actions → Public dashboard check → Run workflow** on GitHub. This signed-out Chrome check opens the Apple report, switches to NVIDIA and verifies the downloaded report. It uses the deployed version, so local changes need their own tests.
+
 ## Run locally
 
 Use Python 3.12 or 3.14.

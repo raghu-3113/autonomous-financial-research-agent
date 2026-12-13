@@ -1,5 +1,10 @@
 name: Public dashboard check
-on: [push, workflow_dispatch]
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "scripts/check_demo.py"
+      - ".github/workflows/demo.yml"
 permissions:
   contents: read
 jobs:
@@ -13,5 +18,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install playwright
+      - run: python -m pip install playwright==1.56.0
       - run: python scripts/check_demo.py
