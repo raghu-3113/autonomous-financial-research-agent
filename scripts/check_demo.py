@@ -1,5 +1,5 @@
 """Verify a signed-out visitor can open the public demo and run filing research."""
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 
 with sync_playwright() as playwright:
@@ -21,8 +21,11 @@ with sync_playwright() as playwright:
         app.get_by_text("Apple · AAPL", exact=False).first.wait_for()
         print("Apple report loaded", flush=True)
         app.get_by_text("NVIDIA · Export controls", exact=True).click()
+        expect(app.get_by_role("textbox", name="Research question")).to_have_value(
+            "What export control risks does NVIDIA disclose?", timeout=20000
+        )
         app.get_by_role("button", name="Run research").click()
-        app.get_by_role("heading", name="NVIDIA · NVDA").wait_for()
+        app.get_by_text("NVIDIA · NVDA", exact=False).first.wait_for(timeout=20000)
         app.get_by_role("tab", name="Evidence").click()
         with page.expect_download() as download:
             app.get_by_text("Download Markdown", exact=True).click()

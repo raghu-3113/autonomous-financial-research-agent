@@ -4,6 +4,14 @@ Search Apple, NVIDIA and Tesla filings by topic, read each passage in context an
 
 ![Apple supply chain disclosures](assets/dashboard.png)
 
+## Public demo
+
+[Open the Financial Research Agent](https://filingdesk.streamlit.app/)
+
+The app opens with Apple's supply chain disclosures. Choose **NVIDIA · Export controls**, wait for the question to update, then select **Run research**. Open **Evidence** to check the filing passages. **Download Markdown** saves a report with citations.
+
+The public demo uses the included filing snapshots. It does not have an OpenRouter key. Yahoo Finance is optional and starts off. Avoid entering private information.
+
 ## Run locally
 
 Use Python 3.12 or 3.14.
